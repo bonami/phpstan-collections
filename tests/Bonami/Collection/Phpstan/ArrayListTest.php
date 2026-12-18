@@ -189,6 +189,50 @@ class ArrayListTest extends TestCase
         self::assertEquals(['string'], $strings->toArray());
     }
 
+    public function testItShouldKeepElementTypeWhenConditionNarrowsAnotherExpression(): void
+    {
+        $foo = new Foo();
+        $holders = ArrayList::fromIterable([new FooHolder($foo), new FooHolder(null)]);
+
+        $byIdentity = $holders->filter(static fn (FooHolder $holder) => $holder->getFoo() === $foo);
+        $byNullsafeCall = $holders->filter(static fn (FooHolder $holder) => $holder->getFoo()?->equals($foo) === true);
+        $byNotNull = $holders->filter(static fn (FooHolder $holder) => $holder->getFoo() !== null);
+        $byNull = $holders->filter(static fn (FooHolder $holder) => $holder->getFoo() === null);
+        $byMethod = $holders->filter(static fn (FooHolder $holder) => $holder->holds($foo));
+
+        $this->requireArrayListOfFooHolder($byIdentity);
+        $this->requireArrayListOfFooHolder($byNullsafeCall);
+        $this->requireArrayListOfFooHolder($byNotNull);
+        $this->requireArrayListOfFooHolder($byNull);
+        $this->requireArrayListOfFooHolder($byMethod);
+
+        self::assertCount(1, $byIdentity);
+        self::assertCount(1, $byNullsafeCall);
+        self::assertCount(1, $byNotNull);
+        self::assertCount(1, $byNull);
+        self::assertCount(1, $byMethod);
+    }
+
+    public function testItShouldNarrowElementAndIgnoreOtherExpressionsInSameCondition(): void
+    {
+        $holders = ArrayList::fromIterable([new FooHolder(new Foo()), new FooHolder(null), null]);
+
+        $withFoo = $holders->filter(static fn (?FooHolder $holder) => $holder !== null && $holder->getFoo() !== null);
+
+        $this->requireArrayListOfFooHolder($withFoo);
+        self::assertCount(1, $withFoo);
+    }
+
+    public function testItShouldNarrowElementByInstanceof(): void
+    {
+        $mixed = ArrayList::fromIterable([new Foo(), new FooHolder(null)]);
+
+        $foos = $mixed->filter(static fn (Foo|FooHolder $item) => $item instanceof Foo);
+
+        $this->requireArrayListOfFoo($foos);
+        self::assertCount(1, $foos);
+    }
+
     public function testMinusReturnType(): void
     {
         $genericList = ArrayList::fromIterable([new Foo()])->minus([new Foo()]);
@@ -266,6 +310,11 @@ class ArrayListTest extends TestCase
 
     /** @phpstan-param ArrayList<Foo> $list */
     public function requireArrayListOfFoo(ArrayList $list): void
+    {
+    }
+
+    /** @phpstan-param ArrayList<FooHolder> $list */
+    public function requireArrayListOfFooHolder(ArrayList $list): void
     {
     }
 

@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "name": "bonami/phpstan-collections",
   "type": "phpstan-extension",
   "description": "Phpstan extension for bonami/collections library",
@@ -11,15 +11,15 @@
     }
   ],
   "require": {
-    "php": "^8.1",
+    "php": "^8.2",
     "phpstan/phpstan": "^2.0"
   },
   "require-dev": {
     "roave/security-advisories": "dev-latest",
     "ergebnis/composer-normalize": "^2.0.2",
     "phpunit/phpunit": "^9.4.2",
-    "slevomat/coding-standard": "^6.4.1",
-    "squizlabs/php_codesniffer": "^3.5.0",
+    "slevomat/coding-standard": "^8.32",
+    "squizlabs/php_codesniffer": "^4.0",
     "bonami/collections": "0.6.0"
   },
   "config": {
@@ -31,7 +31,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-master": "0.5.x-dev"
+      "dev-master": "0.6.x-dev"
     },
     "phpstan": {
       "includes": [

@@ -9,6 +9,7 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\PrettyPrinter\Standard;
 use PHPStan\Analyser\Scope;
@@ -75,37 +76,50 @@ class IterableFilterTypeNarrowingExtension implements DynamicMethodReturnTypeExt
             return $type;
         }
 
+        $parameterName = self::getFirstParameterName($arg);
         $expr = Helpers::getSimpleClosureExpression($arg);
-        if ($expr !== null) {
-            $specifiedTypes = $this->typeSpecifier
-                ->specifyTypesInCondition($scope, $expr, TypeSpecifierContext::createTruthy());
-
-            if (count($specifiedTypes->getSureTypes()) !== 0) {
-                return new GenericObjectType(
-                    $methodReflection->getDeclaringClass()->getName(),
-                    array_values(array_map(
-                        static function (array $pair) use ($type) {
-                            return TypeCombinator::intersect($type->getIterableValueType(), $pair[1]);
-                        },
-                        $specifiedTypes->getSureTypes(),
-                    ))
-                );
-            }
-
-            if (count($specifiedTypes->getSureNotTypes()) !== 0) {
-                return new GenericObjectType(
-                    $methodReflection->getDeclaringClass()->getName(),
-                    array_values(array_map(
-                        static function (array $pair) use ($type) {
-                            return TypeCombinator::remove($type->getIterableValueType(), $pair[1]);
-                        },
-                        $specifiedTypes->getSureNotTypes(),
-                    ))
-                );
-            }
+        if ($parameterName === null || $expr === null) {
             return $type;
         }
 
-        return $type;
+        $specifiedTypes = $this->typeSpecifier
+            ->specifyTypesInCondition($scope, $expr, TypeSpecifierContext::createTruthy());
+
+        $valueType = $type->getIterableValueType();
+        $narrowedValueType = $valueType;
+        foreach ($specifiedTypes->getSureTypes() as [$specifiedExpr, $sureType]) {
+            if (self::isVariable($specifiedExpr, $parameterName)) {
+                $narrowedValueType = TypeCombinator::intersect($narrowedValueType, $sureType);
+            }
+        }
+        foreach ($specifiedTypes->getSureNotTypes() as [$specifiedExpr, $sureNotType]) {
+            if (self::isVariable($specifiedExpr, $parameterName)) {
+                $narrowedValueType = TypeCombinator::remove($narrowedValueType, $sureNotType);
+            }
+        }
+
+        if ($narrowedValueType->equals($valueType)) {
+            return $type;
+        }
+
+        return new GenericObjectType(
+            $methodReflection->getDeclaringClass()->getName(),
+            [$narrowedValueType],
+        );
+    }
+
+    private static function getFirstParameterName(Closure|ArrowFunction $closure): ?string
+    {
+        $parameter = $closure->params[0] ?? null;
+        if ($parameter === null || !$parameter->var instanceof Variable || !is_string($parameter->var->name)) {
+            return null;
+        }
+
+        return $parameter->var->name;
+    }
+
+    private static function isVariable(Expr $expr, string $name): bool
+    {
+        return $expr instanceof Variable && $expr->name === $name;
     }
 }
